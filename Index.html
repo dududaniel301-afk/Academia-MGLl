@@ -1,0 +1,208 @@
+<script>
+const RANKS=["F","E","D","C","B","A"];
+const DAYS=["Segunda","Terça","Quarta","Quinta","Sexta"];
+
+const rankScale={
+  F:1,
+  E:1.2,
+  D:1.4,
+  C:1.7,
+  B:2,
+  A:2.4
+};
+
+const rankPoints={F:10,E:15,D:20,C:25,B:30,A:40};
+
+let user={};
+let progress=JSON.parse(localStorage.getItem("PROGRESS"))||{};
+
+function save(){
+  localStorage.setItem("USER",JSON.stringify(user));
+  localStorage.setItem("PROGRESS",JSON.stringify(progress));
+}
+
+function startSystem(){
+  if(!nome.value){
+    alert("Digite o nome");
+    return;
+  }
+
+  user={
+    nome:nome.value,
+    flex:+flexoes.value||10,
+    abd:+abd.value||10,
+    agacho:+agacho.value||10,
+    xp:0,
+    rank:"F"
+  };
+
+  save();
+  document.getElementById("setup").classList.add("hidden");
+  document.getElementById("dashboard").classList.remove("hidden");
+  updateUI();
+}
+
+/* =====================
+   TREINOS POR DIA/RANK
+===================== */
+function gerarTreino(rank,day){
+  const m=rankScale[rank];
+
+  const treinos={
+    "Segunda":[
+      `Flexão tradicional 4x${10+6*m}`,
+      `Flexão diamante 3x${8+4*m}`,
+      `Pike push-up 3x${6+3*m}`,
+      `Prancha ${30+20*m}s`
+    ],
+    "Terça":[
+      `Agachamento profundo 4x${15+8*m}`,
+      `Afundo alternado 3x${10+5*m}`,
+      `Panturrilha 4x${20+10*m}`,
+      `Wall sit ${40+20*m}s`
+    ],
+    "Quarta":[
+      `Abdominal controlado 4x${15+6*m}`,
+      `Bicicleta 3x${20+10*m}`,
+      `Elevação de pernas 3x${10+5*m}`,
+      `Prancha lateral ${30+15*m}s`
+    ],
+    "Quinta":[
+      `Burpees 4x${8+5*m}`,
+      `Mountain climber ${30+20*m}s`,
+      `Jump squat 3x${10+6*m}`,
+      `Flexão explosiva 3x${6+4*m}`
+    ],
+    "Sexta":[
+      `Máx flexões em 5 min`,
+      `Máx agachamentos em 5 min`,
+      `Máx abdominais em 5 min`,
+      `Prancha final ${45+30*m}s`
+    ]
+  };
+
+  return treinos[day].map(e=>`• ${e}`).join("<br>");
+}
+
+/* =====================
+   CONTROLE DE RANK
+===================== */
+function isRankComplete(rank){
+  return DAYS.every(day => progress[rank+"_"+day]);
+}
+
+function canUnlockRank(index){
+  if(index===0) return true; // Rank F sempre liberado
+  return isRankComplete(RANKS[index-1]);
+}
+
+/* =====================
+   RENDER
+===================== */
+function renderRanks(){
+  const container=document.getElementById("ranks");
+  container.innerHTML="";
+
+  RANKS.forEach((rank,index)=>{
+    const unlocked=canUnlockRank(index);
+
+    const box=document.createElement("div");
+    box.className=`glass p-3 mb-4 ${unlocked?"":"opacity-40"}`;
+
+    box.innerHTML=`
+      <h3 class="font-bold mb-2">
+        Rank ${rank} ${!unlocked?"🔒":""}
+      </h3>
+    `;
+
+    if(unlocked){
+      DAYS.forEach(day=>{
+        const key=rank+"_"+day;
+        const done=progress[key];
+
+        box.innerHTML+=`
+        <div class="p-2 border ${done?"done":"border-neutral-700"} mb-2">
+          <div class="font-semibold">${day}</div>
+          <div class="text-sm leading-relaxed">
+            ${gerarTreino(rank,day)}
+          </div>
+          <label class="text-xs">
+            <input type="checkbox" ${done?"checked":""}
+            onchange="toggleDone('${key}','${rank}',this.checked)">
+            Concluir treino
+          </label>
+        </div>`;
+      });
+    } else {
+      box.innerHTML+=`
+        <div class="text-sm italic text-neutral-500">
+          Complete o rank anterior para desbloquear
+        </div>`;
+    }
+
+    container.appendChild(box);
+  });
+}
+
+/* =====================
+   PROGRESSO
+===================== */
+function toggleDone(key,rank,val){
+  if(val && !progress[key]){
+    progress[key]=true;
+    user.xp+=rankPoints[rank];
+    showXP(rankPoints[rank]);
+  }
+  if(!val && progress[key]){
+    delete progress[key];
+    user.xp=Math.max(0,user.xp-rankPoints[rank]);
+  }
+
+  updateRank();
+  save();
+  updateUI();
+}
+
+function updateRank(){
+  for(let i=RANKS.length-1;i>=0;i--){
+    if(canUnlockRank(i)){
+      user.rank=RANKS[i];
+      break;
+    }
+  }
+}
+
+/* =====================
+   UI
+===================== */
+function showXP(v){
+  const el=document.getElementById("xp-float");
+  el.innerText="+"+v+" XP";
+  el.classList.remove("hidden");
+  setTimeout(()=>el.classList.add("hidden"),800);
+}
+
+function updateUI(){
+  document.getElementById("display-name").innerText=user.nome;
+  document.getElementById("display-xp").innerText=user.xp;
+  document.getElementById("display-rank").innerText=user.rank;
+  renderRanks();
+}
+
+function resetSystem(){
+  if(confirm("Apagar tudo?")){
+    localStorage.clear();
+    location.reload();
+  }
+}
+
+window.onload=()=>{
+  const saved=localStorage.getItem("USER");
+  if(saved){
+    user=JSON.parse(saved);
+    document.getElementById("setup").classList.add("hidden");
+    document.getElementById("dashboard").classList.remove("hidden");
+    updateUI();
+  }
+};
+  </script>
